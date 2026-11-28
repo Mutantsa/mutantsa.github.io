@@ -1,0 +1,33 @@
+# 업비트 시세 스냅샷: 매시간 box-scan/tools/upbit_snapshot.py 를 돌려 upbit-data 브랜치에 덮어씀 (기록이 쌓이지 않게 강제 푸시)
+# 박스권 스캐너(box-scan)가 https://raw.githubusercontent.com/Mutantsa/mutantsa.github.io/upbit-data/upbit.json 을 읽음
+name: upbit-snapshot
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - box-scan/tools/upbit_snapshot.py
+      - .github/workflows/upbit-snapshot.yml
+permissions:
+  contents: write
+concurrency:
+  group: upbit-snapshot
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Upbit candles
+        run: mkdir -p out && python3 box-scan/tools/upbit_snapshot.py out/upbit.json
+      - name: Publish to upbit-data branch
+        run: |
+          cd out
+          git init -q
+          git checkout -q -b upbit-data
+          git add upbit.json
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "upbit snapshot"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" upbit-data
